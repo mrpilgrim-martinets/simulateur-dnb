@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Simulateur DNB – Moyenne finale & mention (2026)</title>
+    <meta name="description" content="Mini-simulateur DNB : entrez la moyenne de contrôle continu et la moyenne des épreuves terminales pour obtenir l’admission et la mention (règles 2026 : 40 % CC / 60 % épreuves)." />
+    <!-- Tailwind (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React 18 (UMD) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  </head>
+  <body class="bg-slate-50">
+    <div id="app"></div>
+    <script type="text/javascript">
+      const clamp20 = (x) => Math.max(0, Math.min(20, x));
+      const toNum = (v) => {
+        if (v == null) return 0;
+        const s = String(v).trim().replace(",", ".");
+        const n = parseFloat(s);
+        return Number.isFinite(n) ? clamp20(n) : 0;
+      };
+      const round2 = (x) => Math.round(x * 100) / 100;
+      const computeFinalAvg = (cc, term) => round2(0.4 * toNum(cc) + 0.6 * toNum(term));
+      const neededTermForTarget = (cc, target) => {
+        const ccNum = toNum(cc);
+        const needed = (target - 0.4 * ccNum) / 0.6;
+        if (!Number.isFinite(needed)) return null;
+        const val = round2(needed);
+        if (val < 0) return 0;
+        if (val > 20) return 20.01;
+        return val;
+      };
+
+      function DNBMiniSim() {
+        const [cc, setCc] = React.useState("10");
+        const [term, setTerm] = React.useState("10");
+
+        React.useEffect(() => {
+          try {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get("cc") !== null) setCc(params.get("cc"));
+            if (params.get("term") !== null) setTerm(params.get("term"));
+          } catch {}
+        }, []);
+
+        const ccNum = toNum(cc);
+        const termNum = toNum(term);
+        const finalAvg = computeFinalAvg(ccNum, termNum);
+        const admitted = finalAvg >= 10;
+        const mention = (() => {
+          if (finalAvg >= 18) return "Très bien + félicitations du jury";
+          if (finalAvg >= 16) return "Très bien";
+          if (finalAvg >= 14) return "Bien";
+          if (finalAvg >= 12) return "Assez bien";
+          if (finalAvg >= 10) return "Admis (sans mention)";
+          return "Ajourné";
+        })();
+        const badgeClass = (kind) =>
+          ({
+            ok: "bg-emerald-100 text-emerald-800 border-emerald-200",
+            warn: "bg-amber-100 text-amber-800 border-amber-200",
+            bad: "bg-rose-100 text-rose-800 border-rose-200",
+            info: "bg-sky-100 text-sky-800 border-sky-200",
+          }[kind] + " inline-flex items-center gap-2 px-3 py-1 rounded-full border text-sm font-medium");
+
+        const NeedRow = ({ label, target }) => {
+          const needed = neededTermForTarget(ccNum, target);
+          let text = "–";
+          let cls = "text-slate-700";
+          if (needed === 20.01) { text = "> 20 (impossible)"; cls = "text-rose-600"; }
+          else if (needed === 0) { text = "≤ 0 (déjà acquis)"; cls = "text-emerald-700"; }
+          else if (needed != null) { text = needed.toFixed(2); cls = needed <= 20 ? "text-slate-800" : "text-rose-600"; }
+          return React.createElement("div", { className: "flex justify-between py-1 text-sm" },
+            React.createElement("span", { className: "text-slate-600" }, label),
+            React.createElement("span", { className: cls }, text)
+          );
+        };
+
+        return React.createElement("div", { className: "p-6 max-w-3xl mx-auto" },
+          React.createElement("h1", { className: "text-2xl font-bold mb-4" }, "Simulateur DNB 2026"),
+          React.createElement("div", { className: "grid md:grid-cols-2 gap-4 mb-6" },
+            React.createElement("div", { className: "bg-white p-4 rounded-xl border" },
+              React.createElement("h2", { className: "font-medium" }, "Moyenne contrôle continu"),
+              React.createElement("input", { type: "number", min:0, max:20, step:0.01, value:cc, onChange:(e)=>setCc(e.target.value), className:"w-full mt-2 p-2 border rounded"}),
+              React.createElement("input", { type: "range", min:0, max:20, step:0.01, value:ccNum, onChange:(e)=>setCc(e.target.value), className:"w-full mt-2"})
+            ),
+            React.createElement("div", { className: "bg-white p-4 rounded-xl border" },
+              React.createElement("h2", { className: "font-medium" }, "Moyenne épreuves terminales"),
+              React.createElement("input", { type: "number", min:0, max:20, step:0.01, value:term, onChange:(e)=>setTerm(e.target.value), className:"w-full mt-2 p-2 border rounded"}),
+              React.createElement("input", { type: "range", min:0, max:20, step:0.01, value:termNum, onChange:(e)=>setTerm(e.target.value), className:"w-full mt-2"})
+            )
+          ),
+          React.createElement("div", { className: "bg-white p-4 rounded-xl border mb-4" },
+            React.createElement("div", { className: "text-sm text-slate-600" }, "Moyenne finale (0,4×CC + 0,6×Épreuves)"),
+            React.createElement("div", { className: "text-4xl font-bold" }, finalAvg.toFixed(2)),
+            React.createElement("div", { className: badgeClass(admitted ? "ok" : "bad") }, admitted ? "Admis" : "Ajourné"),
+            React.createElement("div", { className: badgeClass(mention.includes('félicitations')?"ok": admitted&&mention!="Admis (sans mention)"?"info": admitted?"warn":"bad") }, mention)
+          ),
+          React.createElement("div", { className: "bg-white p-4 rounded-xl border" },
+            React.createElement("h3", { className: "font-medium mb-2" }, "Objectifs – moyenne d’épreuves requise"),
+            React.createElement(NeedRow, { label:"Admis (≥10)", target:10 }),
+            React.createElement(NeedRow, { label:"Assez bien (≥12)", target:12 }),
+            React.createElement(NeedRow, { label:"Bien (≥14)", target:14 }),
+            React.createElement(NeedRow, { label:"Très bien (≥16)", target:16 }),
+            React.createElement(NeedRow, { label:"TB + félicitations (≥18)", target:18 })
+          )
+        );
+      }
+      const root = ReactDOM.createRoot(document.getElementById("app"));
+      root.render(React.createElement(DNBMiniSim));
+    </script>
+  </body>
+</html>
